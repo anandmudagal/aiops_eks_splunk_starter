@@ -1,0 +1,33 @@
+BEGINNER RUNBOOK — AIOps Log Analysis with AWS EKS + Splunk + Python
+
+A) Prerequisites
+- AWS CLI v2, kubectl, eksctl, Docker, Git. Run: aws configure (region us-east-1).
+
+B) Create EKS cluster
+eksctl create cluster --name aiops-eks --region us-east-1 --nodes 2 --node-type t3.large
+
+C) Build & push image to ECR
+bash scripts/02_build_and_push.sh
+# Copy printed ECR_URI and set it in k8s/deployment.yaml (image: <ECR_URI>:latest)
+
+D) Create SNS + IRSA service account
+bash scripts/01_irsa_and_sns.sh
+# Copy SNS_TOPIC_ARN into k8s/deployment.yaml env vars
+
+E) Deploy to EKS
+kubectl apply -f k8s/deployment.yaml
+kubectl -n aiops get svc aiops-scorer  # copy EXTERNAL-IP
+
+F) Splunk on EC2 + webhook
+Follow splunk/SPLUNK_SETUP.txt. Webhook URL: http://<EXTERNAL-IP>/score
+
+G) Test
+curl -X POST http://<EXTERNAL-IP>/score -H "Content-Type: application/json" -d "{\"lines\":[\"2025-01-01 00:00:00 ERROR DB timeout on host=db\"]}"
+
+H) Alerts
+Confirm SNS email subscription. Optionally set SLACK_WEBHOOK_URL.
+
+I) Cleanup
+eksctl delete cluster --name aiops-eks
+aws ecr delete-repository --repository-name aiops-scorer --force
+Terminate Splunk EC2 instance.

@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiops-scorer
+  namespace: aiops
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: aiops-scorer }
+  template:
+    metadata:
+      labels: { app: aiops-scorer }
+    spec:
+      serviceAccountName: aiops-ml  # created via IRSA to allow SNS publish
+      containers:
+        - name: scorer
+          image: <ECR_URI>:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: SNS_TOPIC_ARN
+              value: "<SNS_TOPIC_ARN>"
+            - name: CONTAMINATION
+              value: "0.03"
+            - name: ERROR_THRESHOLD
+              value: "3"
+            - name: WINDOW_SECONDS
+              value: "30"
+            - name: SLACK_WEBHOOK_URL
+              value: ""  # optional; fill with Slack Incoming Webhook URL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiops-scorer
+  namespace: aiops
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 80
+      targetPort: 8000
+  selector:
+    app: aiops-scorer
